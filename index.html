@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 보험 설계요청서</title>
 <meta name="robots" content="noindex">
-<script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=7324"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -38,6 +37,22 @@
   .sub label.f { margin-top:0; }
   .hidden { display:none !important; }
   .note { font-size:13px; color:var(--muted); margin:8px 0 0; line-height:1.5; }
+  input[readonly] { background:#f1f3f7; color:var(--muted); }
+  /* 사진 첨부 */
+  .photos { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ph-wrap { position:relative; }
+  .ph { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    min-height:128px; padding:10px; border:1px dashed #b9c1d3; border-radius:12px; background:#fafbfd; cursor:pointer; overflow:hidden; }
+  .ph input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  .ph .plus { font-size:26px; line-height:1; color:var(--accent); margin-bottom:6px; }
+  .ph b { font-size:14px; }
+  .ph small { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.35; }
+  .ph.has { border:1px solid var(--accent); padding:0; }
+  .ph.has img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .ph .cap { position:absolute; left:0; right:0; bottom:0; padding:6px 8px; background:rgba(20,24,33,.66); color:#fff; font-size:13px; text-align:left; }
+  .ph-wrap.busy .ph::after { content:"불러오는 중…"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.85); font-size:13px; }
+  .ph-wrap .del { position:absolute; top:6px; right:6px; z-index:2; border:0; border-radius:999px; padding:6px 10px;
+    background:rgba(20,24,33,.72); color:#fff; font-size:13px; cursor:pointer; }
   .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
     padding:12px 14px calc(12px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; z-index:6; }
   .bar button { flex:1; max-width:270px; font-size:16px; font-weight:700; padding:14px; border-radius:12px; border:1px solid var(--accent); cursor:pointer; }
@@ -51,6 +66,7 @@
   #previewWrap .pv-head button.primary { background:var(--accent); color:#fff; }
   #previewWrap .pv-body { flex:1; overflow:auto; padding:12px; -webkit-overflow-scrolling:touch; }
   #previewWrap img { width:100%; max-width:800px; display:block; margin:0 auto; background:#fff; box-shadow:0 2px 12px rgba(0,0,0,.3); }
+  #previewWrap img + img { margin-top:14px; }
 
   /* ===== A4 출력용 원본 양식 (화면 밖에서 렌더링) ===== */
   #sheetHost { position:absolute; left:-20000px; top:0; }
@@ -122,22 +138,17 @@
   <input type="text" id="insRrn" name="insRrn" inputmode="numeric" maxlength="14" placeholder="000000-0000000" data-fmt="rrn">
   <label class="f" for="insTel">피보험자 연락처</label>
   <input type="tel" id="insTel" name="insTel" maxlength="13" placeholder="010-0000-0000" data-fmt="tel">
-
-  <label class="f" style="margin-top:20px">계약자 <small>(보험료 납부자)</small></label>
-  <label class="check"><input type="checkbox" id="sameAs" name="sameAs" checked> 피보험자와 동일</label>
-  <div class="sub hidden" id="ctrSub">
-    <label class="f" for="ctrName">계약자 이름</label>
-    <input type="text" id="ctrName" name="ctrName">
-    <label class="f" for="ctrRrn">계약자 주민번호</label>
-    <input type="text" id="ctrRrn" name="ctrRrn" inputmode="numeric" maxlength="14" placeholder="000000-0000000" data-fmt="rrn">
-    <label class="f" for="ctrTel">계약자 연락처</label>
-    <input type="tel" id="ctrTel" name="ctrTel" maxlength="13" placeholder="010-0000-0000" data-fmt="tel">
-  </div>
-
-  <label class="f" for="career" style="margin-top:20px">가입경력인정</label>
-  <input type="text" id="career" name="career" placeholder="예: 이전 보험사 / 경력 기간">
-  <label class="f" for="addr">주소</label>
+  <label class="f" for="addr">피보험자 주소</label>
   <input type="text" id="addr" name="addr">
+
+  <!-- 계약자: 피보험자와 같은 칸 구성. '동일' 체크 시 피보험자 정보가 자동으로 채워지고 잠김 -->
+  <label class="f" style="margin-top:20px">계약자 <small>(보험료 납부자)</small></label>
+  <label class="check" style="margin:0 0 10px"><input type="checkbox" id="sameAs" name="sameAs"> 피보험자와 동일 <small style="color:var(--muted)">(체크하면 자동 입력)</small></label>
+  <input type="text" id="ctrName" name="ctrName" placeholder="이름" aria-label="계약자 이름">
+  <label class="f" for="ctrRrn">계약자 주민번호</label>
+  <input type="text" id="ctrRrn" name="ctrRrn" inputmode="numeric" maxlength="14" placeholder="000000-0000000" data-fmt="rrn">
+  <label class="f" for="ctrTel">계약자 연락처</label>
+  <input type="tel" id="ctrTel" name="ctrTel" maxlength="13" placeholder="010-0000-0000" data-fmt="tel">
 </section>
 
 <section class="card">
@@ -189,6 +200,7 @@
     <label><input type="radio" name="dm" value="2억"><span>2억</span></label>
     <label><input type="radio" name="dm" value="3억"><span>3억</span></label>
     <label><input type="radio" name="dm" value="5억"><span>5억</span></label>
+    <label><input type="radio" name="dm" value="10억"><span>10억</span></label>
     <label><input type="radio" name="dm" value="기타"><span>기타</span></label>
   </div>
   <div class="sub hidden" id="dmSub">
@@ -201,10 +213,21 @@
     <label><input type="radio" name="self" value="자기신체"><span>자기신체</span></label>
     <label><input type="radio" name="self" value="자동차상해"><span>자동차상해</span></label>
   </div>
-  <div class="row" style="margin-top:10px">
-    <div><label class="f" for="death">사망 <small>(예: 1억)</small></label><input type="text" id="death" name="death"></div>
-    <div><label class="f" for="injury">부상 <small>(예: 3천)</small></label><input type="text" id="injury" name="injury"></div>
+  <label class="f" style="margin-top:12px">사망</label>
+  <div class="chips">
+    <label><input type="radio" name="death" value="5천"><span>5천</span></label>
+    <label><input type="radio" name="death" value="1억"><span>1억</span></label>
+    <label><input type="radio" name="death" value="2억"><span>2억</span></label>
+    <label><input type="radio" name="death" value="3억"><span>3억</span></label>
+    <label><input type="radio" name="death" value="5억"><span>5억</span></label>
+    <label><input type="radio" name="death" value="기타"><span>기타</span></label>
   </div>
+  <div class="sub hidden" id="deathSub">
+    <label class="f" for="deathEtc">사망 금액</label>
+    <input type="text" id="deathEtc" name="deathEtc" placeholder="예: 1억5천">
+  </div>
+  <label class="f" for="injury">부상 <small>(예: 3천)</small></label>
+  <input type="text" id="injury" name="injury">
 
   <label class="f" style="margin-top:16px">무보험</label>
   <div class="chips">
@@ -220,15 +243,21 @@
 
 <section class="card">
   <h2>마일리지</h2>
-  <label class="check" style="margin-top:0"><input type="checkbox" id="mile" name="mile"> 마일리지 특약 (10,000km)</label>
-  <label class="f" for="curKm" style="margin-top:12px">현재 주행거리 <small>(km)</small></label>
-  <input type="text" id="curKm" name="curKm" inputmode="numeric" placeholder="예: 45,000">
+  <label class="f">마일리지 특약 <small>(약정 거리)</small></label>
+  <div class="chips">
+    <label><input type="radio" name="mile" value="미가입"><span>미가입</span></label>
+    <label><input type="radio" name="mile" value="3,000"><span>3,000km</span></label>
+    <label><input type="radio" name="mile" value="5,000"><span>5,000km</span></label>
+    <label><input type="radio" name="mile" value="10,000"><span>10,000km</span></label>
+  </div>
   <div class="sub hidden" id="mileSub">
     <label class="f" for="bank">환급받을 은행명</label>
-    <input type="text" id="bank" name="bank">
-    <label class="f" for="account">계좌번호</label>
-    <input type="text" id="account" name="account" inputmode="numeric">
+    <input type="text" id="bank" name="bank" placeholder="예: 국민은행">
+    <label class="f" for="account">환급받을 계좌번호</label>
+    <input type="text" id="account" name="account" inputmode="numeric" placeholder="- 없이 숫자만">
   </div>
+  <label class="f" for="curKm" style="margin-top:12px">현재 주행거리 <small>(km)</small></label>
+  <input type="text" id="curKm" name="curKm" inputmode="numeric" placeholder="예: 45,000">
 </section>
 
 <section class="card">
@@ -237,6 +266,7 @@
   <div class="chips">
     <label><input type="radio" name="pay" value="일시납"><span>일시납</span></label>
     <label><input type="radio" name="pay" value="2회납"><span>2회납</span></label>
+    <label><input type="radio" name="pay" value="카드 무이자"><span>카드 무이자</span></label>
   </div>
   <label class="f" style="margin-top:16px">결제방법</label>
   <div class="chips">
@@ -245,6 +275,12 @@
     <label><input type="radio" name="method" value="즉시이체"><span>즉시이체</span></label>
   </div>
   <p class="note">카드번호 등 실제 결제정보는 이 양식에 입력하지 않습니다. 결제는 보험사 안내에 따라 진행합니다. 입력한 내용은 이 휴대폰 안에서 PDF·한글 파일로 만들어집니다.</p>
+</section>
+
+<section class="card">
+  <h2>사진 첨부</h2>
+  <div class="photos" id="photoGrid"></div>
+  <p class="note">PDF에는 사진이 뒤쪽 페이지로 함께 들어가고, 한글(HWP)로 보낼 때는 사진 파일이 같이 보내집니다.</p>
 </section>
 
 </form>
@@ -262,7 +298,7 @@
     <button type="button" class="primary" id="pvPdf">PDF</button>
     <button type="button" class="primary" id="pvHwp">한글(HWP)</button>
   </div>
-  <div class="pv-body"><img id="pvImg" alt="설계요청서 미리보기"></div>
+  <div class="pv-body" id="pvBody"></div>
 </div>
 
 <div id="sheetHost"></div>
@@ -497,18 +533,124 @@ F.addEventListener('input', e => {
 });
 F.addEventListener('change', sync);
 
+const CTR_PAIRS = [['ctrName', 'insName'], ['ctrRrn', 'insRrn'], ['ctrTel', 'insTel']];
+const mileOn = () => ['3,000', '5,000', '10,000'].includes(radio('mile'));
+const deathVal = () => radio('death') === '기타' ? val('deathEtc') : radio('death');
+
 function sync() {
   $('bbSub').classList.toggle('hidden', radio('bb') !== '유');
   $('childSub').classList.toggle('hidden', radio('child') !== '해당');
-  $('ctrSub').classList.toggle('hidden', chk('sameAs'));
+  // 계약자 = 피보험자 동일: 값 복사 + 잠금. 해제하면 복사됐던 값은 비움
+  const same = chk('sameAs');
+  for (const [c, i] of CTR_PAIRS) {
+    const el = $(c);
+    if (same) { el.value = $(i).value; el.readOnly = true; el.dataset.copied = '1'; }
+    else if (el.readOnly) { el.readOnly = false; if (el.dataset.copied) { el.value = ''; delete el.dataset.copied; } }
+  }
   const d = radio('driver');
   $('spouseSub').classList.toggle('hidden', d !== 'couple');
   $('youngSub').classList.toggle('hidden', !['family','family2'].includes(d));
   $('designSub').classList.toggle('hidden', d !== 'onePlus');
   $('dmSub').classList.toggle('hidden', radio('dm') !== '기타');
-  $('mileSub').classList.toggle('hidden', !chk('mile'));
+  $('deathSub').classList.toggle('hidden', radio('death') !== '기타');
+  $('mileSub').classList.toggle('hidden', !mileOn());
 }
 sync();
+
+// ===== 사진 첨부 =====
+const PHOTO_SLOTS = [
+  { key: 'reg',    label: '자동차등록증',      hint: '글자가 잘 보이게',   short: '자동차등록증' },
+  { key: 'front',  label: '차량 전면',         hint: '번호판이 보이게',    short: '차량전면' },
+  { key: 'dash',   label: '계기판',            hint: '주행거리가 보이게',  short: '계기판' },
+  { key: 'bbox',   label: '블랙박스',          hint: '장착된 모습',        short: '블랙박스' },
+];
+const photos = {};   // key -> { blob, url, w, h }
+const attached = () => PHOTO_SLOTS.filter(s => photos[s.key]);
+
+const loadImg = src => new Promise((res, rej) => {
+  const i = new Image();
+  i.onload = () => res(i);
+  i.onerror = () => rej(new Error('사진을 열 수 없어요. 다른 사진으로 다시 골라주세요.'));
+  i.src = src;
+});
+
+// 휴대폰 원본 사진은 너무 커서 긴 변 2000px JPEG로 줄여 보관 (글자 판독에 충분한 크기)
+async function shrinkPhoto(file, max = 2000) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(src);
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('사진을 처리하지 못했어요.');
+    return { blob, url: URL.createObjectURL(blob), w, h };
+  } finally { URL.revokeObjectURL(src); }
+}
+
+function paintSlot(s) {
+  const p = photos[s.key];
+  const wrap = document.querySelector('.ph-wrap[data-key="' + s.key + '"]');
+  wrap.classList.remove('busy');
+  wrap.innerHTML =
+    '<label class="ph' + (p ? ' has' : '') + '">' +
+      '<input type="file" accept="image/*" data-photo="' + s.key + '" aria-label="' + s.label + ' 사진 ' + (p ? '바꾸기' : '선택') + '">' +
+      (p ? '<img src="' + p.url + '" alt=""><span class="cap">' + s.label + ' ✓</span>'
+         : '<span class="plus" aria-hidden="true">+</span><b>' + s.label + '</b><small>' + s.hint + '</small>') +
+    '</label>' +
+    (p ? '<button type="button" class="del" data-del="' + s.key + '" aria-label="' + s.label + ' 사진 삭제">삭제</button>' : '');
+}
+
+$('photoGrid').innerHTML = PHOTO_SLOTS.map(s => '<div class="ph-wrap" data-key="' + s.key + '"></div>').join('');
+PHOTO_SLOTS.forEach(paintSlot);
+
+$('photoGrid').addEventListener('change', async e => {
+  const key = e.target.dataset && e.target.dataset.photo, file = e.target.files && e.target.files[0];
+  const s = PHOTO_SLOTS.find(x => x.key === key);
+  if (!s || !file) return;
+  e.target.closest('.ph-wrap').classList.add('busy');
+  try {
+    const p = await shrinkPhoto(file);
+    if (photos[key]) URL.revokeObjectURL(photos[key].url);
+    photos[key] = p;
+  } catch (err) { alert(err && err.message || err); }
+  paintSlot(s);
+});
+$('photoGrid').addEventListener('click', e => {
+  const key = e.target.dataset && e.target.dataset.del;
+  if (!key || !photos[key]) return;
+  URL.revokeObjectURL(photos[key].url); delete photos[key];
+  paintSlot(PHOTO_SLOTS.find(x => x.key === key));
+});
+
+// 첨부 사진을 A4 페이지(한 장에 2개씩)로 만들기. 한글 글자는 jsPDF가 못 그리므로 캔버스에 직접 그림
+async function photoPages() {
+  const list = attached(); if (!list.length) return [];
+  const PW = 1654, PH = 2339, M = 80, HEAD = 90, CAP = 64;   // A4 @ 200dpi
+  const font = sz => 'bold ' + sz + 'px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  const who = [val('insName'), val('carNo')].filter(Boolean).join(' / ');
+  const slotH = (PH - M * 2 - HEAD) / 2;
+  const pages = [];
+  for (let i = 0; i < list.length; i += 2) {
+    const c = document.createElement('canvas'); c.width = PW; c.height = PH;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+    g.fillStyle = '#000'; g.textBaseline = 'top';
+    g.font = font(44); g.fillText('첨부 사진' + (who ? '  ·  ' + who : ''), M, M);
+    g.fillRect(M, M + 66, PW - M * 2, 3);
+    for (let k = 0; k < 2 && i + k < list.length; k++) {
+      const s = list[i + k], p = photos[s.key];
+      const top = M + HEAD + k * slotH;
+      g.fillStyle = '#000'; g.font = font(36); g.fillText((i + k + 1) + '. ' + s.label, M, top + 6);
+      const bw = PW - M * 2, bh = slotH - CAP - 30;
+      const sc = Math.min(bw / p.w, bh / p.h), dw = p.w * sc, dh = p.h * sc;
+      g.drawImage(await loadImg(p.url), M + (bw - dw) / 2, top + CAP + (bh - dh) / 2, dw, dh);
+    }
+    pages.push(c);
+  }
+  return pages;
+}
 
 // ===== 원본 양식 그대로 A4 시트 만들기 =====
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -529,6 +671,11 @@ function buildSheet() {
   const cols = W.map(w => '<col style="width:'+(w/6)+'%">').join('');
   const ageCell = ['전연령','21세','24세','26세','30세','35세','43세','48세'].reduce((a, v, i) =>
       a + box(age === v) + ' ' + v + (i % 2 ? '<br>' : '&nbsp;&nbsp;&nbsp;'), '');
+  const att = attached();
+  const attachCell = PHOTO_SLOTS.map(s => box(!!photos[s.key]) + ' ' + s.short).join('&nbsp;&nbsp; ') +
+      (att.length ? ' <span class="fill">(뒤쪽 첨부 페이지)</span>' : '');
+  const mile = radio('mile'), pay = radio('pay'), method = radio('method');
+  const mileCell = ['3,000','5,000','10,000'].map(v => box(mile === v) + ' ' + v).join('&nbsp;&nbsp; ') + ' km';
 
   return `
   <div class="sheet">
@@ -548,7 +695,7 @@ function buildSheet() {
       <tr style="height:40px"><td class="h blue" colspan="2">계 약 자<br>(보험료 납부자)</td>
         <td colspan="6" class="l">${box(same)} 피보험자와 동일 / ${same ? '' : V(ctrName)}</td>
         <td class="h" colspan="4">주민번호</td><td class="v" colspan="8">${esc(ctrRrn)}</td></tr>
-      <tr style="height:40px"><td class="h" colspan="2">가입경력인정</td><td class="v l" colspan="18">${esc(val('career'))}</td></tr>
+      <tr style="height:40px"><td class="h" colspan="2">첨부 사진</td><td class="l" colspan="18">${attachCell}</td></tr>
       <tr style="height:30px"><td class="h" colspan="2">주&nbsp;&nbsp;&nbsp;&nbsp;소</td><td class="v l" colspan="18">${esc(val('addr'))}</td></tr>
       <tr style="height:36px"><td class="h" colspan="2">연 락 처</td>
         <td class="l" colspan="18"><b>계약자 :</b> ${V(ctrTel) || '010-'}<span style="display:inline-block;width:110px"></span><b>피보험자:</b> ${V(val('insTel')) || '010-'}</td></tr>
@@ -569,22 +716,22 @@ function buildSheet() {
         <td class="h" colspan="2">의무보험<br>대인 I</td><td colspan="7">■ 가입</td>
         <td class="h" colspan="6">대인 II</td><td colspan="5">${box(chk('d2'))} 무한</td></tr>
       <tr style="height:38px"><td class="h" colspan="2">대&nbsp;&nbsp;물</td>
-        <td colspan="7">${box(dm==='2천')}2천 ${box(dm==='2억')}2억 ${box(dm==='3억')}3억 ${box(dm==='5억')}5억 ${box(dm==='기타')}${dm==='기타' ? V(val('dmEtc')) : ' '}억</td>
+        <td colspan="7">${box(dm==='2천')}2천 ${box(dm==='2억')}2억 ${box(dm==='3억')}3억 ${box(dm==='5억')}5억 ${box(dm==='10억')}10억 ${box(dm==='기타')}${dm==='기타' ? V(val('dmEtc')) : ' '}억</td>
         <td colspan="6" class="l">${box(self==='자기신체')} 자기 신체<br>${box(self==='자동차상해')}자동차상해</td>
-        <td colspan="5" class="l">사망 ${V(val('death')) || '□&nbsp;&nbsp;천 □&nbsp;&nbsp;억'}<br>부상 ${V(val('injury')) || '□&nbsp;&nbsp;천'}</td></tr>
+        <td colspan="5" class="l">사망 ${V(deathVal()) || '□&nbsp;&nbsp;천 □&nbsp;&nbsp;억'}<br>부상 ${V(val('injury')) || '□&nbsp;&nbsp;천'}</td></tr>
       <tr style="height:32px"><td class="h" colspan="2">무보험</td>
         <td colspan="7">${box(radio('uninsured')==='가입')} 가입&nbsp;&nbsp;&nbsp;&nbsp; ${box(radio('uninsured')==='미가입')} 미가입</td>
         <td class="h" colspan="6">자&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;차</td>
         <td colspan="5">${box(radio('own')==='가입')} 가입&nbsp;&nbsp;&nbsp;&nbsp; ${box(radio('own')==='미가입')} 미가입</td></tr>
-      <tr style="height:34px"><td class="h" colspan="3">마일리지</td><td colspan="9">${box(chk('mile'))} 10,000km</td>
+      <tr style="height:34px"><td class="h" colspan="3">마일리지</td><td colspan="9">${mileCell}</td>
         <td colspan="9"><b>현재 Km :</b> ${V(val('curKm'))}</td></tr>
-      <tr style="height:34px"><td class="blue" colspan="4">마일리지 선택시 계좌번호</td><td class="v" colspan="11">${chk('mile') ? esc(val('account')) : ''}</td>
-        <td class="h" colspan="4">은&nbsp;&nbsp;행&nbsp;&nbsp;명</td><td class="v" colspan="2">${chk('mile') ? esc(val('bank')) : ''}</td></tr>
+      <tr style="height:34px"><td class="blue" colspan="4">마일리지 선택시 계좌번호</td><td class="v" colspan="11">${mileOn() ? esc(val('account')) : ''}</td>
+        <td class="h" colspan="4">은&nbsp;&nbsp;행&nbsp;&nbsp;명</td><td class="v" colspan="2">${mileOn() ? esc(val('bank')) : ''}</td></tr>
       <tr style="height:34px"><td class="vert" rowspan="4">결<br>제<br>정<br>보</td>
-        <td class="h">분&nbsp;&nbsp;납</td><td colspan="9">${box(radio('pay')==='일시납')} 일시납&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${box(radio('pay')==='2회납')} 2회납</td>
-        <td class="h" colspan="3">결제방법</td><td colspan="7">${box(radio('method')==='가상계좌')} 가상계좌&nbsp;&nbsp; ${box(radio('method')==='카드')} 카드&nbsp;&nbsp; ${box(radio('method')==='즉시이체')} 즉시이체</td></tr>
+        <td class="h">분&nbsp;&nbsp;납</td><td colspan="9">${box(pay==='일시납')} 일시납&nbsp;&nbsp;&nbsp; ${box(pay==='2회납')} 2회납&nbsp;&nbsp;&nbsp; ${box(pay==='카드 무이자')} 카드 무이자</td>
+        <td class="h" colspan="3">결제방법</td><td colspan="7">${box(method==='가상계좌')} 가상계좌&nbsp;&nbsp; ${box(method==='카드')} 카드&nbsp;&nbsp; ${box(method==='즉시이체')} 즉시이체</td></tr>
       <tr style="height:34px"><td colspan="20" class="h">▣ 결제방법 안내 ▣</td></tr>
-      <tr style="height:36px"><td colspan="20" class="v l">${esc(radio('method') || '결제방법 미선택')} 선택 / 실제 결제는 보험사 안내에 따라 진행</td></tr>
+      <tr style="height:36px"><td colspan="20" class="v l">${esc(method || '결제방법 미선택')} 선택 / 실제 결제는 보험사 안내에 따라 진행</td></tr>
       <tr style="height:36px"><td colspan="20" class="v l">카드번호 등 실제 결제정보는 본 설계요청서에 입력하지 않음</td></tr>
     </table>
   </div>`;
@@ -601,23 +748,28 @@ async function renderCanvas() {
   return c;
 }
 
+const custName = () => (val('insName') || '고객').replace(/[\\/:*?"<>|]/g, '');
+const dateStr = () => { const t = new Date(); return t.getFullYear() + String(t.getMonth()+1).padStart(2,'0') + String(t.getDate()).padStart(2,'0'); };
 function fileName(ext = 'pdf') {
-  const n = val('insName') || '고객';
-  const t = new Date(); const ds = t.getFullYear() + String(t.getMonth()+1).padStart(2,'0') + String(t.getDate()).padStart(2,'0');
-  return '자동차보험설계요청서_' + n.replace(/[\\/:*?"<>|]/g, '') + '_' + ds + '.' + ext;
+  return '자동차보험설계요청서_' + custName() + '_' + dateStr() + '.' + ext;
 }
+// HWP에는 사진을 넣을 수 없어서, 첨부 사진은 별도 JPG 파일로 같이 보냄
+const photoFiles = () => attached().map((s, i) =>
+  new File([photos[s.key].blob], '첨부' + (i + 1) + '_' + s.short + '_' + custName() + '_' + dateStr() + '.jpg', { type: 'image/jpeg' }));
 
-async function shareOrDownload(blob, name, type, label) {
-  const file = new File([blob], name, { type });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: '자동차 보험 설계요청서' }); return; }
+async function shareOrDownload(files, label) {
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title: '자동차 보험 설계요청서' }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  alert(label + ' 파일이 저장되었어요. 담당자에게 파일을 보내주세요.');
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (files.length > 1) await new Promise(r => setTimeout(r, 500));
+  }
+  alert(label + (files.length > 1 ? ' 파일과 사진 ' + (files.length - 1) + '장이' : ' 파일이') + ' 저장되었어요. 담당자에게 파일을 보내주세요.');
 }
 
 // ===== 원본 HWP 양식 칸 채우기 (행,열은 원본 표 기준) =====
@@ -629,7 +781,7 @@ function hwpEdits() {
   const ctrRrn  = same ? val('insRrn')  : val('ctrRrn');
   const ctrTel  = same ? val('insTel')  : val('ctrTel');
   const d = radio('driver'), age = radio('age'), dm = radio('dm'), self = radio('self');
-  const mile = chk('mile');
+  const mile = radio('mile'), pay = radio('pay'), method = radio('method');
 
   opt(0, 3, val('agent'));
   opt(1, 5, val('carNo'));
@@ -638,11 +790,14 @@ function hwpEdits() {
   const ch = radio('child');
   if (ch) put(2, 7, '자녀할인(등본필수) : ' + ch);
   if (ch === '해당') opt(3, 17, val('childBirth'));
+  put(4, 1, '피보험자', 0);            // 원본 제목 '피보험자/직업' → 직업 칸은 없음
   opt(4, 3, val('insName'));
   opt(4, 13, val('insRrn'));
+  put(5, 1, '(보험료 납부자)', 1);      // 원본 '(카드 결제시)' → 화면·PDF와 같은 문구
   put(5, 3, box(same) + ' 피보험자와 동일 /  ' + (same ? '' : ctrName));
   opt(5, 13, ctrRrn);
-  opt(6, 3, val('career'));
+  put(6, 1, '첨부 사진');              // 원본 '가입경력인정' 칸을 첨부 사진 표시로 사용
+  put(6, 3, PHOTO_SLOTS.map(s => box(!!photos[s.key]) + ' ' + s.short).join('    ') + (attached().length ? '    (사진 파일 별도)' : ''));
   opt(7, 3, val('addr'));
   if (ctrTel || val('insTel')) put(8, 3, '계약자 :  ' + (ctrTel || '010-') + '               피보험자: ' + (val('insTel') || '010-'));
 
@@ -661,23 +816,22 @@ function hwpEdits() {
   put(9, 18, a('43세') + '    ' + a('48세'), 3);
 
   put(10, 16, box(chk('d2')) + ' 무한');
-  put(11, 3, box(dm==='2천') + '2천 ' + box(dm==='2억') + '2억  ' + box(dm==='3억') + '3억 ' + box(dm==='5억') + '5억 ' + box(dm==='기타') + (dm==='기타' && val('dmEtc') ? val('dmEtc') : ' ') + '억');
+  put(11, 3, box(dm==='2천') + '2천 ' + box(dm==='2억') + '2억  ' + box(dm==='3억') + '3억 ' + box(dm==='5억') + '5억 ' + box(dm==='10억') + '10억 ' + box(dm==='기타') + (dm==='기타' && val('dmEtc') ? val('dmEtc') : ' ') + '억');
   put(11, 10, box(self==='자기신체') + ' 자기 신체', 0);
   put(11, 10, box(self==='자동차상해') + '자동차상해', 1);
-  if (val('death')) put(11, 16, '사망  ' + val('death'), 0);
+  if (deathVal()) put(11, 16, '사망  ' + deathVal(), 0);
   if (val('injury')) put(11, 16, '부상  ' + val('injury'), 1);
   const yn = v => box(v==='가입') + ' 가입     ' + box(v==='미가입') + ' 미가입';
   put(12, 3, yn(radio('uninsured')));
   put(12, 16, yn(radio('own')));
-  put(13, 3, box(mile) + ' 10,000km');
+  put(13, 3, ['3,000', '5,000', '10,000'].map(v => box(mile === v) + ' ' + v).join('   ') + ' km');
   if (val('curKm')) put(13, 12, '현재 Km : ' + val('curKm'));
-  if (mile) { opt(14, 4, val('account')); opt(14, 19, val('bank')); }
-  put(15, 2, box(radio('pay')==='일시납') + ' 일시납       ' + box(radio('pay')==='2회납') + ' 2회납');
-  const method = radio('method');
+  if (mileOn()) { opt(14, 4, val('account')); opt(14, 19, val('bank')); }
+  put(15, 2, box(pay==='일시납') + ' 일시납    ' + box(pay==='2회납') + ' 2회납    ' + box(pay==='카드 무이자') + ' 카드 무이자');
   put(15, 14, box(method==='가상계좌') + ' 가상계좌   ' + box(method==='카드') + ' 카드   ' + box(method==='즉시이체') + ' 즉시이체');
-  put(16, 2, '▣ 결제방법 안내');
-  put(17, 2, (method || '결제방법 미선택') + ' 선택 / 실제 결제는 보험사 안내에 따라 진행');
-  put(18, 2, '카드번호 등 실제 결제정보는 본 설계요청서에 입력하지 않음');
+  // 원본 16행은 한 칸(16,1)짜리 제목 줄. 17·18행 카드정보 칸은 양식 그대로 비워 둠
+  put(16, 1, '▣ 결제방법 안내 ▣   ' + (method || '결제방법 미선택') + ' 선택 / 실제 결제는 보험사 안내에 따라 진행');
+  if (pay === '카드 무이자') put(17, 20, '무이자');
   return E;
 }
 
@@ -691,7 +845,7 @@ async function makeHwp() {
 async function sendHwp() {
   if (!checkRequired()) return;
   const bytes = await makeHwp();
-  await shareOrDownload(new Blob([bytes], { type: 'application/x-hwp' }), fileName('hwp'), 'application/x-hwp', '한글(HWP)');
+  await shareOrDownload([new File([bytes], fileName('hwp'), { type: 'application/x-hwp' }), ...photoFiles()], '한글(HWP)');
 }
 
 function checkRequired() {
@@ -699,6 +853,7 @@ function checkRequired() {
   if (!val('carNo')) miss.push('차량번호');
   if (!val('insName')) miss.push('피보험자 이름');
   if (!val('insRrn')) miss.push('피보험자 주민번호');
+  if (!photos.reg) miss.push('자동차등록증 사진');
   if (miss.length && !confirm('아직 비어 있는 항목이 있어요:\n- ' + miss.join('\n- ') + '\n\n그래도 진행할까요?')) return false;
   return true;
 }
@@ -712,8 +867,14 @@ async function withBusy(fn) {
 }
 
 async function preview() {
-  const c = await renderCanvas();
-  $('pvImg').src = c.toDataURL('image/jpeg', 0.9);
+  const pages = [await renderCanvas(), ...await photoPages()];
+  const body = $('pvBody'); body.innerHTML = '';
+  pages.forEach((c, i) => {
+    const im = new Image();
+    im.alt = i ? '첨부 사진 ' + i + '쪽 미리보기' : '설계요청서 미리보기';
+    im.src = c.toDataURL('image/jpeg', 0.85);
+    body.appendChild(im);
+  });
   $('previewWrap').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -724,7 +885,8 @@ async function sendPdf() {
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
-  await shareOrDownload(pdf.output('blob'), fileName('pdf'), 'application/pdf', 'PDF');
+  for (const p of await photoPages()) { pdf.addPage(); pdf.addImage(p.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297); }
+  await shareOrDownload([new File([pdf.output('blob')], fileName('pdf'), { type: 'application/pdf' })], 'PDF');
 }
 
 $('btnPreview').onclick = () => withBusy(preview);
