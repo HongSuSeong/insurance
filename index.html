@@ -205,7 +205,7 @@
   </div>
   <div class="sub hidden" id="dmSub">
     <label class="f" for="dmEtc">대물 금액 <small>(억)</small></label>
-    <input type="text" id="dmEtc" name="dmEtc" inputmode="numeric" placeholder="예: 10">
+    <input type="text" id="dmEtc" name="dmEtc" inputmode="numeric" placeholder="예: 7">
   </div>
 
   <label class="f" style="margin-top:16px">자기신체 / 자동차상해</label>
@@ -536,6 +536,13 @@ F.addEventListener('change', sync);
 const CTR_PAIRS = [['ctrName', 'insName'], ['ctrRrn', 'insRrn'], ['ctrTel', 'insTel']];
 const mileOn = () => ['3,000', '5,000', '10,000'].includes(radio('mile'));
 const deathVal = () => radio('death') === '기타' ? val('deathEtc') : radio('death');
+// 대물 기타: 숫자만 쓰면 '억'을 붙이고, '7억'·'5천'처럼 단위까지 쓰면 그대로
+const dmEtcText = () => { const v = radio('dm') === '기타' ? val('dmEtc') : ''; return v && !/[억천만]$/.test(v) ? v + '억' : v; };
+// 양식 대물 칸: 기타를 안 골랐으면 '□기타'만, 골랐으면 '■기타 7억'
+const dmCell = wrap => {
+  const dm = radio('dm'), t = dmEtcText();
+  return ['2천','2억','3억','5억','10억'].map(v => box(dm === v) + v).join(' ') + ' ' + box(dm === '기타') + '기타' + (t ? ' ' + wrap(t) : '');
+};
 
 function sync() {
   $('bbSub').classList.toggle('hidden', radio('bb') !== '유');
@@ -716,7 +723,7 @@ function buildSheet() {
         <td class="h" colspan="2">의무보험<br>대인 I</td><td colspan="7">■ 가입</td>
         <td class="h" colspan="6">대인 II</td><td colspan="5">${box(chk('d2'))} 무한</td></tr>
       <tr style="height:38px"><td class="h" colspan="2">대&nbsp;&nbsp;물</td>
-        <td colspan="7">${box(dm==='2천')}2천 ${box(dm==='2억')}2억 ${box(dm==='3억')}3억 ${box(dm==='5억')}5억 ${box(dm==='10억')}10억 ${box(dm==='기타')}${dm==='기타' ? V(val('dmEtc')) : ' '}억</td>
+        <td colspan="7">${dmCell(V)}</td>
         <td colspan="6" class="l">${box(self==='자기신체')} 자기 신체<br>${box(self==='자동차상해')}자동차상해</td>
         <td colspan="5" class="l">사망 ${V(deathVal()) || '□&nbsp;&nbsp;천 □&nbsp;&nbsp;억'}<br>부상 ${V(val('injury')) || '□&nbsp;&nbsp;천'}</td></tr>
       <tr style="height:32px"><td class="h" colspan="2">무보험</td>
@@ -816,7 +823,7 @@ function hwpEdits() {
   put(9, 18, a('43세') + '    ' + a('48세'), 3);
 
   put(10, 16, box(chk('d2')) + ' 무한');
-  put(11, 3, box(dm==='2천') + '2천 ' + box(dm==='2억') + '2억  ' + box(dm==='3억') + '3억 ' + box(dm==='5억') + '5억 ' + box(dm==='10억') + '10억 ' + box(dm==='기타') + (dm==='기타' && val('dmEtc') ? val('dmEtc') : ' ') + '억');
+  put(11, 3, dmCell(t => t));
   put(11, 10, box(self==='자기신체') + ' 자기 신체', 0);
   put(11, 10, box(self==='자동차상해') + '자동차상해', 1);
   if (deathVal()) put(11, 16, '사망  ' + deathVal(), 0);
