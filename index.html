@@ -268,7 +268,8 @@
 <section class="card">
   <h2>사진 첨부</h2>
   <div class="photos" id="photoGrid"></div>
-  <p class="note">PDF에는 사진이 뒤쪽 페이지로 함께 들어가고, 한글(HWP)로 보낼 때는 사진 파일이 같이 보내집니다.</p>
+  <p class="note">PDF에는 사진이 뒤쪽 페이지로 함께 들어가고, 한글(HWP)은 사진과 함께 압축파일(ZIP)로 보내집니다.
+    보내는 파일에는 <b>비밀번호(피보험자 생년월일 6자리)</b>가 걸려요.</p>
 </section>
 
 </form>
@@ -761,7 +762,7 @@ const dateStr = () => { const t = new Date(); return t.getFullYear() + String(t.
 function fileName(ext = 'pdf') {
   return '자동차보험설계요청서_' + custName() + '_' + dateStr() + '.' + ext;
 }
-// HWP에는 사진을 넣을 수 없어서, 첨부 사진은 별도 JPG 파일로 같이 보냄
+// HWP에는 사진을 넣을 수 없어서, 첨부 사진은 JPG 파일로 만들어 HWP와 함께 ZIP에 넣음
 const photoFiles = () => attached().map((s, i) =>
   new File([photos[s.key].blob], '첨부' + (i + 1) + '_' + s.short + '_' + custName() + '_' + dateStr() + '.jpg', { type: 'image/jpeg' }));
 
@@ -777,7 +778,47 @@ async function shareOrDownload(files, label) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     if (files.length > 1) await new Promise(r => setTimeout(r, 500));
   }
-  alert(label + (files.length > 1 ? ' 파일과 사진 ' + (files.length - 1) + '장이' : ' 파일이') + ' 저장되었어요. 담당자에게 파일을 보내주세요.');
+  alert(label + (files.length > 1 ? ' 파일과 사진 ' + (files.length - 1) + '장이' : ' 파일이') + ' 저장되었어요. 담당자에게 파일을 보내주세요.\n\n' + PW_NOTE);
+}
+
+// ===== 파일 비밀번호 =====
+// PDF와 ZIP(한글+사진)은 피보험자 생년월일 6자리(주민번호 앞자리)로 AES-256 잠금.
+// 라이브러리는 사이트에 함께 올린 lib/ 파일을 파일 만들 때만 불러옴
+const PW_NOTE = '파일 비밀번호는 피보험자 생년월일 6자리예요.';
+const libLoads = {};
+const loadLib = src => libLoads[src] || (libLoads[src] = new Promise((res, rej) => {
+  const s = document.createElement('script');
+  s.src = src; s.onload = res;
+  s.onerror = () => { delete libLoads[src]; s.remove(); rej(new Error('필요한 파일을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.')); };
+  document.head.appendChild(s);
+}));
+const filePassword = () => { const d = val('insRrn').replace(/\D/g, ''); return d.length >= 6 ? d.slice(0, 6) : ''; };
+
+// 비밀번호를 만들 수 없으면(주민번호 앞 6자리 없음) 파일을 만들지 않음
+function needPassword() {
+  const pw = filePassword();
+  if (!pw) {
+    alert('파일에 비밀번호(피보험자 생년월일 6자리)를 걸어야 해서 피보험자 주민번호가 필요해요.');
+    $('pvClose').onclick();
+    $('insRrn').focus();
+  }
+  return pw;
+}
+
+async function lockPdf(bytes, pw) {
+  await loadLib('lib/pdf-lib.min.js');
+  const doc = await PDFLib.PDFDocument.load(bytes);
+  const owner = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  doc.encrypt({ userPassword: pw, ownerPassword: owner, permissions: { printing: 'highResolution', copying: true } });   // 기본 AES-256
+  return doc.save();
+}
+
+async function zipLocked(files, pw) {
+  await loadLib('lib/zip.min.js');
+  zip.configure({ useWebWorkers: false });
+  const w = new zip.ZipWriter(new zip.BlobWriter('application/zip'), { password: pw, encryptionStrength: 3 });   // 3 = AES-256
+  for (const f of files) await w.add(f.name, new zip.BlobReader(f));
+  return w.close();
 }
 
 // ===== 원본 HWP 양식 칸 채우기 (행,열은 원본 표 기준) =====
@@ -851,16 +892,18 @@ async function makeHwp() {
 }
 
 async function sendHwp() {
+  const pw = needPassword(); if (!pw) return;
   if (!checkRequired()) return;
-  const bytes = await makeHwp();
-  await shareOrDownload([new File([bytes], fileName('hwp'), { type: 'application/x-hwp' }), ...photoFiles()], '한글(HWP)');
+  const hwp = new File([await makeHwp()], fileName('hwp'), { type: 'application/x-hwp' });
+  const z = await zipLocked([hwp, ...photoFiles()], pw);
+  await shareOrDownload([new File([z], fileName('zip'), { type: 'application/zip' })], '한글(HWP) 압축');
 }
 
 function checkRequired() {
   const miss = [];
   if (!val('carNo')) miss.push('차량번호');
   if (!val('insName')) miss.push('피보험자 이름');
-  if (!val('insRrn')) miss.push('피보험자 주민번호');
+  if (val('insRrn').replace(/\D/g, '').length < 13) miss.push('피보험자 주민번호 (뒷자리)');
   if (!photos.reg) miss.push('자동차등록증 사진');
   if (miss.length && !confirm('아직 비어 있는 항목이 있어요:\n- ' + miss.join('\n- ') + '\n\n그래도 진행할까요?')) return false;
   return true;
@@ -888,13 +931,15 @@ async function preview() {
 }
 
 async function sendPdf() {
+  const pw = needPassword(); if (!pw) return;
   if (!checkRequired()) return;
   const c = await renderCanvas();
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
   for (const p of await photoPages()) { pdf.addPage(); pdf.addImage(p.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297); }
-  await shareOrDownload([new File([pdf.output('blob')], fileName('pdf'), { type: 'application/pdf' })], 'PDF');
+  const locked = await lockPdf(pdf.output('arraybuffer'), pw);
+  await shareOrDownload([new File([locked], fileName('pdf'), { type: 'application/pdf' })], 'PDF');
 }
 
 $('btnPreview').onclick = () => withBusy(preview);
