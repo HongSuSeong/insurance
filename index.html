@@ -213,21 +213,9 @@
     <label><input type="radio" name="self" value="자기신체"><span>자기신체</span></label>
     <label><input type="radio" name="self" value="자동차상해"><span>자동차상해</span></label>
   </div>
-  <label class="f" style="margin-top:12px">사망</label>
-  <div class="chips">
-    <label><input type="radio" name="death" value="5천"><span>5천</span></label>
-    <label><input type="radio" name="death" value="1억"><span>1억</span></label>
-    <label><input type="radio" name="death" value="2억"><span>2억</span></label>
-    <label><input type="radio" name="death" value="3억"><span>3억</span></label>
-    <label><input type="radio" name="death" value="5억"><span>5억</span></label>
-    <label><input type="radio" name="death" value="기타"><span>기타</span></label>
-  </div>
-  <div class="sub hidden" id="deathSub">
-    <label class="f" for="deathEtc">사망 금액</label>
-    <input type="text" id="deathEtc" name="deathEtc" placeholder="예: 1억5천">
-  </div>
-  <label class="f" for="injury">부상 <small>(예: 3천)</small></label>
-  <input type="text" id="injury" name="injury">
+  <label class="f" style="margin-top:12px">가입금액 <small>(사망·후유장해 / 부상)</small></label>
+  <p class="note" id="selfAmtHint" style="margin-top:0">자기신체 또는 자동차상해를 먼저 골라주세요.</p>
+  <div id="selfAmtBox"></div>
 
   <label class="f" style="margin-top:16px">무보험</label>
   <div class="chips">
@@ -535,7 +523,19 @@ F.addEventListener('change', sync);
 
 const CTR_PAIRS = [['ctrName', 'insName'], ['ctrRrn', 'insRrn'], ['ctrTel', 'insTel']];
 const mileOn = () => ['3,000', '5,000', '10,000'].includes(radio('mile'));
-const deathVal = () => radio('death') === '기타' ? val('deathEtc') : radio('death');
+// 자기신체 / 자동차상해 가입금액 '사망·후유장해/부상' (보험사 전산 선택지 기준, 천 = 천만원)
+const SELF_AMT = {
+  '자기신체':   ['1천5백/1천5백', '3천/1천5백', '3천/3천', '5천/1천5백', '5천/3천', '5천/5천', '1억/1천5백', '1억/3천', '1억/5천'],
+  '자동차상해': ['1억/1천', '1억/2천', '1억/3천', '1억/5천', '1억/1억', '2억/2천', '2억/3천', '2억/5천', '2억/1억',
+                 '3억/3천', '3억/5천', '3억/1억', '5억/5천', '5억/1억', '7억/1억'],
+};
+const AMT_NAME = { '자기신체': 'amtSelf', '자동차상해': 'amtCar' };
+$('selfAmtBox').innerHTML = Object.keys(SELF_AMT).map(t =>
+  '<div class="chips hidden" data-self="' + t + '">' +
+  SELF_AMT[t].map(v => '<label><input type="radio" name="' + AMT_NAME[t] + '" value="' + v + '"><span>' + v.replace('/', ' / ') + '</span></label>').join('') +
+  '</div>').join('');
+// 지금 고른 종류의 [사망, 부상]. 종류를 바꿨다 돌아오면 그쪽에서 골랐던 금액이 그대로 남아 있음
+const selfAmt = () => { const t = radio('self'), v = t ? radio(AMT_NAME[t]) : ''; return v ? v.split('/') : ['', '']; };
 // 대물 기타: 숫자만 쓰면 '억'을 붙이고, '7억'·'5천'처럼 단위까지 쓰면 그대로
 const dmEtcText = () => { const v = radio('dm') === '기타' ? val('dmEtc') : ''; return v && !/[억천만]$/.test(v) ? v + '억' : v; };
 // 양식 대물 칸: 기타를 안 골랐으면 '□기타'만, 골랐으면 '■기타 7억'
@@ -559,7 +559,9 @@ function sync() {
   $('youngSub').classList.toggle('hidden', !['family','family2'].includes(d));
   $('designSub').classList.toggle('hidden', d !== 'onePlus');
   $('dmSub').classList.toggle('hidden', radio('dm') !== '기타');
-  $('deathSub').classList.toggle('hidden', radio('death') !== '기타');
+  const st = radio('self');
+  document.querySelectorAll('#selfAmtBox [data-self]').forEach(g => g.classList.toggle('hidden', g.dataset.self !== st));
+  $('selfAmtHint').classList.toggle('hidden', !!st);
   $('mileSub').classList.toggle('hidden', !mileOn());
 }
 sync();
@@ -725,7 +727,7 @@ function buildSheet() {
       <tr style="height:38px"><td class="h" colspan="2">대&nbsp;&nbsp;물</td>
         <td colspan="7">${dmCell(V)}</td>
         <td colspan="6" class="l">${box(self==='자기신체')} 자기 신체<br>${box(self==='자동차상해')}자동차상해</td>
-        <td colspan="5" class="l">사망 ${V(deathVal()) || '□&nbsp;&nbsp;천 □&nbsp;&nbsp;억'}<br>부상 ${V(val('injury')) || '□&nbsp;&nbsp;천'}</td></tr>
+        <td colspan="5" class="l">사망 ${V(selfAmt()[0]) || '□&nbsp;&nbsp;천 □&nbsp;&nbsp;억'}<br>부상 ${V(selfAmt()[1]) || '□&nbsp;&nbsp;천'}</td></tr>
       <tr style="height:32px"><td class="h" colspan="2">무보험</td>
         <td colspan="7">${box(radio('uninsured')==='가입')} 가입&nbsp;&nbsp;&nbsp;&nbsp; ${box(radio('uninsured')==='미가입')} 미가입</td>
         <td class="h" colspan="6">자&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;차</td>
@@ -826,8 +828,8 @@ function hwpEdits() {
   put(11, 3, dmCell(t => t));
   put(11, 10, box(self==='자기신체') + ' 자기 신체', 0);
   put(11, 10, box(self==='자동차상해') + '자동차상해', 1);
-  if (deathVal()) put(11, 16, '사망  ' + deathVal(), 0);
-  if (val('injury')) put(11, 16, '부상  ' + val('injury'), 1);
+  const [death, injury] = selfAmt();
+  if (death) { put(11, 16, '사망  ' + death, 0); put(11, 16, '부상  ' + injury, 1); }
   const yn = v => box(v==='가입') + ' 가입     ' + box(v==='미가입') + ' 미가입';
   put(12, 3, yn(radio('uninsured')));
   put(12, 16, yn(radio('own')));
