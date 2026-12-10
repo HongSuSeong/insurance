@@ -39,7 +39,6 @@
 // 열린 페이지와 이름이 겹치지 않도록 전역 변수를 만들지 않음(전부 함수 안).
 (function () {
   var P = __PAYLOAD__;
-  var STORE = 'carins-sitepw';
   function el(id) { return document.getElementById(id); }
   function bytes(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
@@ -54,11 +53,12 @@
       .then(function (buf) { return new TextDecoder().decode(buf); });
   }
 
-  function open(html, pw) {
-    try { localStorage.setItem(STORE, pw); } catch (e) {}
+  function open(html) {
     // 주소창에 비밀번호(#...)가 남지 않게 지움. ?담당= 같은 값은 그대로 둠
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     document.open(); document.write(html); document.close();
+    // 뒤로가기 등으로 브라우저가 열려 있던 화면을 그대로 되살리면 잠금 화면부터 다시
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   }
 
   function ask(msg) {
@@ -74,27 +74,21 @@
     return;
   }
 
-  // 링크 끝의 #비밀번호 → 이 기기에 기억된 비밀번호 순서로 자동으로 열어 봄
-  var saved = null;
-  try { saved = localStorage.getItem(STORE); } catch (e) {}
+  // 예전 버전이 이 기기에 기억해 둔 비밀번호는 지움 (이제는 들어올 때마다 확인)
+  try { localStorage.removeItem('carins-sitepw'); } catch (e) {}
+
+  // 링크 끝에 #비밀번호가 있으면 그걸로 열어 봄. 없으면 입력 화면
   var hash = '';
   try { hash = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
-  var tries = [hash, saved].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
-  (function next() {
-    var pw = tries.shift();
-    if (!pw) return ask(hash ? '링크의 비밀번호가 맞지 않아요. 직접 입력해 주세요.' : '');
-    decrypt(pw).then(function (html) { open(html, pw); }, function () {
-      if (pw === saved) { try { localStorage.removeItem(STORE); } catch (e) {} }
-      next();
-    });
-  })();
+  if (!hash) ask('');
+  else decrypt(hash).then(open, function () { ask('링크의 비밀번호가 맞지 않아요. 직접 입력해 주세요.'); });
 
   el('lock').addEventListener('submit', function (e) {
     e.preventDefault();
     var pw = el('pw').value.trim();
     if (!pw) return;
     el('go').disabled = true; el('err').textContent = '';
-    decrypt(pw).then(function (html) { open(html, pw); }, function () { ask('비밀번호가 맞지 않아요.'); el('pw').select(); });
+    decrypt(pw).then(open, function () { ask('비밀번호가 맞지 않아요.'); el('pw').select(); });
   });
 })();
 </script>
