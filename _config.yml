@@ -1,0 +1,4 @@
+# GitHub Pages: 원본(src)과 도구(tools)는 사이트에 올리지 않음
+exclude:
+  - src
+  - tools
