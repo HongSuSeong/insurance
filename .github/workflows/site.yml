@@ -1,0 +1,77 @@
+# 사이트 배포: src/index.html을 이번 달 비밀번호로 잠가서 GitHub Pages에 올림
+#  - main에 변경이 올라오면: 배포
+#  - 매월 1일 09:07 (한국시간): 새 비밀번호로 배포하고 메일 발송
+#  - 매월 8일 09:07: 다시 배포해서 지난달 비밀번호 사용 종료
+#  - 수동 실행 (Actions → 사이트 배포 → Run workflow): 배포 + 이번 달 비밀번호 메일 다시 보내기
+# 필요한 설정
+#  - Settings → Pages → Build and deployment → Source: GitHub Actions
+#  - Settings → Secrets and variables → Actions:
+#      SITE_SEED, MAIL_USERNAME, MAIL_APP_PASSWORD, MAIL_TO  (자세한 내용은 tools/README.md)
+name: 사이트 배포
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7 0 1,8 * *'   # UTC 00:07 = 한국시간 09:07
+  workflow_dispatch:
+    inputs:
+      send_mail:
+        description: '이번 달 비밀번호 메일 보내기'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write   # 예약 실행 유지용
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 이번 달 비밀번호로 잠긴 사이트 만들기
+        id: build
+        env:
+          SITE_SEED: ${{ secrets.SITE_SEED }}
+          PW_FILE: ${{ runner.temp }}/site-pw.json
+        run: node tools/build-site.mjs _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: 배포
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 비밀번호 메일 보내기
+        if: >-
+          (github.event_name == 'schedule' && steps.build.outputs.first_day == 'true') ||
+          (github.event_name == 'workflow_dispatch' && inputs.send_mail)
+        env:
+          PW_FILE: ${{ runner.temp }}/site-pw.json
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python3 tools/send-mail.py
+
+      # 공개 저장소는 60일 동안 변경이 없으면 GitHub이 예약 실행을 멈추므로, 실행될 때마다 다시 켜 둠
+      - name: 예약 실행 유지
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
