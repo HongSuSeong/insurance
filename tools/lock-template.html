@@ -36,20 +36,34 @@
 </main>
 <script>
 // 원본 페이지는 비밀번호로 암호화(AES-256-GCM, PBKDF2)되어 아래 P에 들어 있음. tools/encrypt-site.mjs가 만듦.
+// 비밀번호는 매달 바뀜(매월 1일). 지난달 비밀번호도 며칠 동안은 같이 열림.
 // 열린 페이지와 이름이 겹치지 않도록 전역 변수를 만들지 않음(전부 함수 안).
 (function () {
   var P = __PAYLOAD__;
   function el(id) { return document.getElementById(id); }
   function bytes(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
+  // 하나라도 성공하면 그 값, 전부 실패하면 실패
+  function any(list) {
+    return new Promise(function (ok, no) {
+      var left = list.length;
+      list.forEach(function (p) { p.then(ok, function () { if (--left === 0) no(); }); });
+    });
+  }
+
+  // 페이지 키가 비밀번호마다 따로 감싸져 있음(이번 달·지난달). 맞는 자리를 찾아 풀고 페이지를 복호화
   function decrypt(pw) {
     var s = crypto.subtle;
     return s.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey'])
-      .then(function (k) {
-        return s.deriveKey({ name: 'PBKDF2', salt: bytes(P.salt), iterations: P.iter, hash: 'SHA-256' },
-          k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      .then(function (base) {
+        return any(P.keys.map(function (k) {
+          return s.deriveKey({ name: 'PBKDF2', salt: bytes(k.salt), iterations: P.iter, hash: 'SHA-256' },
+            base, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
+            .then(function (kek) { return s.decrypt({ name: 'AES-GCM', iv: bytes(k.iv) }, kek, bytes(k.k)); });
+        }));
       })
-      .then(function (k) { return s.decrypt({ name: 'AES-GCM', iv: bytes(P.iv) }, k, bytes(P.ct)); })
+      .then(function (raw) { return s.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); })
+      .then(function (key) { return s.decrypt({ name: 'AES-GCM', iv: bytes(P.iv) }, key, bytes(P.ct)); })
       .then(function (buf) { return new TextDecoder().decode(buf); });
   }
 
